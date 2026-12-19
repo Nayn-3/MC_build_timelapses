@@ -45,3 +45,38 @@ Les images sont dans l'ordre du replay : pour la vidéo, il faut les lire **à l
 ```
 
 Le jar se trouve dans `build/libs/`.
+
+## Montage automatique (`montage/build_montage.py`)
+
+Transforme un dossier `buildsteps_...` en vidéo, avec les images à l'envers (du terrain vide au build fini) et le son de placement du bloc principal à chaque changement d'image.
+
+Besoin de Python 3.10+ et de ffmpeg (`winget install Gyan.FFmpeg`). Les sons sont pris directement dans les assets de Minecraft (Prism ou launcher officiel, détectés automatiquement).
+
+```
+python montage/build_montage.py "<dossier buildsteps_...>"
+```
+
+Le script crée un sous-dossier `montage/` avec :
+
+- `timeline.fcpxml` : la timeline pour DaVinci Resolve (*Fichier > Importer > Timeline*), en pleine résolution, avec les images sur la piste vidéo et les sons sur la piste audio ;
+- `preview.mp4` : un aperçu 1080 × 1920 pour vérifier le rythme rapidement ;
+- `sounds/` : les sons utilisés, en WAV.
+
+### Régler le rythme
+
+Le script répartit la durée totale entre les images selon des « poids » : une étape normale vaut 1.
+
+| Option | Défaut | Effet |
+|---|---|---|
+| `--duration` | 15 | durée totale en secondes |
+| `--final` | 2 | secondes sur le build terminé |
+| `--big` | 2.5 | poids d'une image de grosse étape (marqueur 2) |
+| `--change` | 1.5 | poids d'une image juste avant un changement de bloc principal |
+| `--first` | 1 | poids de la première image (terrain vide) |
+| `--min-frames` | 3 | durée minimale d'une image, en images |
+| `--fps` | 30 | images par seconde |
+| `--volume` | 1 | volume des sons |
+| `--seed` | 1 | change le tirage des variantes de sons |
+| `--no-mp4` | | ne pas générer l'aperçu |
+
+Exemple : `python montage/build_montage.py "<dossier>" --duration 12 --big 3 --final 2.5`
