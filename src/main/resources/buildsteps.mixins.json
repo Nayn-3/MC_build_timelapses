@@ -3,8 +3,12 @@
   "package": "com.nayn.buildsteps.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ExportDoneWindowMixin",
+    "FinishedExportEntryAccessor",
+    "MainMenuBarMixin",
     "MinecraftMixin",
-    "ReplayServerAccessor"
+    "ReplayServerAccessor",
+    "ReplayUIMixin"
   ],
   "injectors": {
     "defaultRequire": 1

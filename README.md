@@ -23,12 +23,18 @@ Dans les réglages de Flashback (`/flashback config` > Marker) :
 3. Après chaque étape, appuie sur la touche du marqueur 1 (ou du marqueur 2 pour une grosse étape).
 4. Termine l'enregistrement.
 
-### Exporter les images
+### Exporter et monter, depuis Flashback
 
-1. Ouvre le replay, place la caméra là où tu veux (comme pour tes screenshots).
-2. Règle la résolution dans *File > Export Screenshot* une fois (par ex. 2160 × 3840) ; les options visuelles du replay (entités, particules masquées, etc.) sont reprises telles quelles.
-3. Clique dans la vue du jeu puis appuie sur **F9** (modifiable dans les contrôles), ou tape `/buildsteps export`.
-4. L'addon enchaîne les exports. Réappuie sur F9 ou tape `/buildsteps cancel` pour arrêter.
+1. Ouvre le replay et place la caméra.
+2. Clique sur **Build Steps** dans la barre de menu de Flashback, tout à droite.
+3. Vérifie la résolution (par ex. 2160 × 3840), règle les options du montage, puis clique sur **Exporter les étapes**.
+4. À la fin de l'export, le montage se lance tout seul (case à décocher si tu n'en veux pas).
+
+**Le résultat ne convient pas ?** Change les options, choisis l'export dans la liste et clique sur **Refaire le montage** : les images déjà exportées sont réutilisées, et la timeline et l'aperçu de cet export sont remplacés.
+
+Les options sont gardées d'une session à l'autre dans `config/buildsteps.json`. Si Python ou ffmpeg ne sont pas trouvés, leur chemin peut y être indiqué (`pythonPath`, `ffmpegPath`).
+
+Raccourcis : **F9** ou `/buildsteps export` lance l'export avec les derniers réglages ; F9 pendant l'export ou `/buildsteps cancel` l'arrête.
 
 Le résultat est un dossier `buildsteps_<replay>_<date>` dans le dossier d'export par défaut de Flashback :
 
@@ -50,7 +56,9 @@ Le jar se trouve dans `build/libs/`.
 
 Transforme un dossier `buildsteps_...` en vidéo, avec les images à l'envers (du terrain vide au build fini) et le son de placement du bloc principal à chaque changement d'image.
 
-Besoin de Python 3.10+ et de ffmpeg (`winget install Gyan.FFmpeg`). Les sons sont pris directement dans les assets de Minecraft (Prism ou launcher officiel, détectés automatiquement).
+L'addon lance ce script tout seul ; il peut aussi s'utiliser dans un terminal, sur Windows, Mac ou Linux.
+
+Besoin de Python 3.9+ et de ffmpeg (Windows : `winget install Gyan.FFmpeg`, Mac : `brew install ffmpeg`). Les sons sont pris directement dans les assets de Minecraft (Prism ou launcher officiel, détectés automatiquement).
 
 ```
 python montage/build_montage.py "<dossier buildsteps_...>"

@@ -83,23 +83,36 @@ def find_ffmpeg(explicit: str | None) -> str:
     if found:
         return found
     winget = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Links" / "ffmpeg.exe"
-    if winget.exists():
-        return str(winget)
-    sys.exit("ffmpeg not found: install it (winget install Gyan.FFmpeg) or pass --ffmpeg")
+    # Games started from a launcher often have a reduced PATH, so look in the usual places too
+    for candidate in (winget, Path("/opt/homebrew/bin/ffmpeg"), Path("/usr/local/bin/ffmpeg"), Path("/usr/bin/ffmpeg")):
+        if candidate.is_file():
+            return str(candidate)
+    sys.exit("ffmpeg not found: install it (Windows: winget install Gyan.FFmpeg, Mac: brew install ffmpeg, "
+             "Linux: your package manager) or pass --ffmpeg")
 
 
 def find_assets(explicit: Path | None) -> Path:
     if explicit:
         return explicit
-    appdata = Path(os.environ.get("APPDATA", ""))
-    for candidate in (appdata / "PrismLauncher" / "assets", appdata / ".minecraft" / "assets"):
+    home = Path.home()
+    roots = [
+        home / "Library" / "Application Support" / "PrismLauncher",             # Mac
+        home / "Library" / "Application Support" / "minecraft",
+        home / ".local" / "share" / "PrismLauncher",                            # Linux
+        home / ".var" / "app" / "org.prismlauncher.PrismLauncher" / "data" / "PrismLauncher",
+        home / ".minecraft",
+    ]
+    if os.environ.get("APPDATA"):                                               # Windows
+        appdata = Path(os.environ["APPDATA"])
+        roots = [appdata / "PrismLauncher", appdata / ".minecraft"] + roots
+    for candidate in (root / "assets" for root in roots):
         if (candidate / "indexes").is_dir():
             return candidate
     sys.exit("Minecraft assets not found: pass --assets")
 
 
 def run(cmd: list[str]) -> None:
-    result = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    result = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     if result.returncode != 0:
         sys.exit("ffmpeg failed:\n" + result.stderr[-2000:])
 
@@ -393,7 +406,13 @@ def main() -> None:
         print(f"  {shot.image.name}  {shot.frames:3d} frames  {shot.label:40s} {snd}")
 
     if not a.no_mp4:
-        render_preview(out / "preview.mp4", shots, s, ffmpeg, out)
+        rendering = out / "preview.tmp.mp4"
+        render_preview(rendering, shots, s, ffmpeg, out)
+        try:
+            os.replace(rendering, out / "preview.mp4")
+        except PermissionError:
+            rendering.unlink(missing_ok=True)
+            sys.exit("preview.mp4 is open in another program: close it and try again")
         print(f"Preview: {out / 'preview.mp4'}")
 
 

@@ -32,6 +32,10 @@ dependencies {
 }
 
 processResources {
+    // The montage script ships inside the jar so the addon can run it
+    from('montage/build_montage.py') {
+        into 'buildsteps'
+    }
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') {
         expand 'version': project.version

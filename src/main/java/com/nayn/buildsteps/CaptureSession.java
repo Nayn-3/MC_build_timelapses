@@ -27,15 +27,18 @@ import net.minecraft.world.phys.Vec3;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Drives one screenshot export per planned capture, one after the other, using Flashback's own
@@ -43,7 +46,10 @@ import java.util.Map;
  */
 public final class CaptureSession {
 
+    public static final String FOLDER_PREFIX = "buildsteps_";
+
     private static CaptureSession current = null;
+    private static boolean startRequested = false;
 
     private final ReplayServer server;
     private final List<StepPlanner.Capture> captures;
@@ -157,8 +163,17 @@ public final class CaptureSession {
         }
     }
 
+    /** Starts at the next frame: safe to call while the Flashback UI is being drawn. */
+    public static void requestStart() {
+        startRequested = true;
+    }
+
     /** Called at the start of every client frame. */
     public static void onFrame() {
+        if (startRequested) {
+            startRequested = false;
+            start();
+        }
         if (current != null) {
             current.update();
         }
@@ -201,6 +216,11 @@ public final class CaptureSession {
             this.writeStepsJson(this.captures.size());
             message(Component.translatable("buildsteps.done", this.captures.size(), this.outputDir.toString()).withStyle(ChatFormatting.GREEN));
             current = null;
+            BuildStepsWindow.refreshExports(this.outputDir);
+            if (MontageOptions.get().autoMontage && !MontageRunner.isRunning()) {
+                MontageRunner.start(this.outputDir);
+                message(Component.translatable("buildsteps.montage_started"));
+            }
         }
     }
 
@@ -349,17 +369,38 @@ public final class CaptureSession {
         return object;
     }
 
-    private static Path createOutputDir(FlashbackConfigV1 config, FlashbackMeta meta) throws IOException {
-        Path base;
+    private static Path exportBase(FlashbackConfigV1 config) {
         String configured = config.internalExport.defaultExportPath;
         if (configured != null && !configured.isBlank() && Files.isDirectory(Path.of(configured))) {
-            base = Path.of(configured);
-        } else {
-            base = FabricLoader.getInstance().getGameDir();
+            return Path.of(configured);
         }
+        return FabricLoader.getInstance().getGameDir();
+    }
+
+    /** Every finished export found in the Flashback export folder and in the game folder, latest first. */
+    public static List<Path> findExports() {
+        Set<Path> found = new LinkedHashSet<>();
+        for (Path base : List.of(exportBase(Flashback.getConfig()), FabricLoader.getInstance().getGameDir())) {
+            try (DirectoryStream<Path> dirs = Files.newDirectoryStream(base.toAbsolutePath().normalize(), FOLDER_PREFIX + "*")) {
+                for (Path dir : dirs) {
+                    if (Files.exists(dir.resolve("steps.json"))) {
+                        found.add(dir);
+                    }
+                }
+            } catch (IOException e) {
+                BuildStepsClient.LOGGER.warn("Could not list exports in {}", base, e);
+            }
+        }
+        List<Path> exports = new ArrayList<>(found);
+        exports.sort(Comparator.comparingLong((Path dir) -> dir.resolve("steps.json").toFile().lastModified()).reversed());
+        return exports;
+    }
+
+    private static Path createOutputDir(FlashbackConfigV1 config, FlashbackMeta meta) throws IOException {
+        Path base = exportBase(config);
         String name = meta.name == null || meta.name.isBlank() ? "replay" : meta.name.replaceAll("[^A-Za-z0-9._-]+", "_");
         String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
-        Path dir = base.resolve("buildsteps_" + name + "_" + time);
+        Path dir = base.toAbsolutePath().normalize().resolve(FOLDER_PREFIX + name + "_" + time);
         Files.createDirectories(dir);
         return dir;
     }
