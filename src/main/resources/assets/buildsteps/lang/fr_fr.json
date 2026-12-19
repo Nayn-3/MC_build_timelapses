@@ -1,0 +1,17 @@
+{
+  "key.category.buildsteps.keybind": "Build Steps",
+  "buildsteps.keybind.export": "Exporter les étapes du build (dans un replay)",
+  "buildsteps.already_running": "Un export est déjà en cours. Réappuie sur la touche ou utilise /buildsteps cancel pour l'arrêter.",
+  "buildsteps.not_in_replay": "Ouvre d'abord un replay dans Flashback.",
+  "buildsteps.export_busy": "Flashback est déjà en train d'exporter.",
+  "buildsteps.fullscreen": "Quitte le plein écran (Flashback ne peut pas exporter en plein écran).",
+  "buildsteps.scan_failed": "Impossible de lire le replay : %s",
+  "buildsteps.same_colours": "Les marqueurs 1 et 2 ont la même couleur dans les réglages Flashback : impossible de repérer les grosses étapes.",
+  "buildsteps.no_steps": "Rien à exporter (%s changements de blocs, %s marqueurs). Pose un marqueur après chaque étape pendant l'enregistrement.",
+  "buildsteps.io_failed": "Erreur de fichier : %s",
+  "buildsteps.started": "Export de %s images en %sx%s dans %s",
+  "buildsteps.progress": "%s / %s images faites",
+  "buildsteps.cancelling": "Arrêt après l'image en cours...",
+  "buildsteps.cancelled": "Arrêté après %s / %s images.",
+  "buildsteps.done": "Terminé : %s images et steps.json dans %s"
+}

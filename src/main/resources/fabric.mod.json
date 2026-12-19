@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "buildsteps",
+  "version": "${version}",
+  "name": "Build Steps",
+  "description": "Flashback addon: exports one screenshot per marked build step, with the blocks changed in each step.",
+  "authors": ["Nayn"],
+  "contact": {
+    "sources": "https://github.com/Nayn-3/MC_build_timelapses"
+  },
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.nayn.buildsteps.BuildStepsClient"]
+  },
+  "mixins": ["buildsteps.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "26.2",
+    "java": ">=25",
+    "fabric-api": "*",
+    "flashback": ">=0.43.1 <0.44"
+  }
+}
