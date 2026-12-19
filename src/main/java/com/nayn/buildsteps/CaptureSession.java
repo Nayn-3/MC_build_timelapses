@@ -301,11 +301,12 @@ public final class CaptureSession {
                 if (oldState == null || oldState == newState || oldState.getBlock() == newState.getBlock()) {
                     continue;
                 }
-                if (!oldState.isAir()) {
+                // Only count real breaking (block -> air) and placing (air -> block).
+                // Block -> other block (dirt turning into grass, etc.) is the world itself, not the player.
+                if (!oldState.isAir() && newState.isAir()) {
                     removed.merge(oldState.getBlock(), 1, Integer::sum);
                     sampleState.putIfAbsent(oldState.getBlock(), oldState);
-                }
-                if (!newState.isAir()) {
+                } else if (oldState.isAir() && !newState.isAir()) {
                     placed.merge(newState.getBlock(), 1, Integer::sum);
                 }
             }

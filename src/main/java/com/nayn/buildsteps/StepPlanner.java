@@ -68,7 +68,41 @@ public final class StepPlanner {
             captures.add(new Capture(captureTick, big ? Kind.BIG_STEP : Kind.STEP, markerTick, marker.colour(), marker.description()));
         }
 
-        return captures;
+        return mergeEmptySteps(captures, changes);
+    }
+
+    /**
+     * A marker with no block broken since the previous image would give a duplicate image:
+     * drop it, and keep its "big step" flag on the previous image.
+     */
+    private static List<Capture> mergeEmptySteps(List<Capture> captures, List<ReplayScanner.BlockChange> changes) {
+        List<Capture> result = new ArrayList<>();
+        for (Capture capture : captures) {
+            if (result.isEmpty()) {
+                result.add(capture);
+                continue;
+            }
+            Capture previous = result.getLast();
+            if (hasBreakBetween(changes, previous.tick(), capture.tick())) {
+                result.add(capture);
+            } else if (capture.kind() == Kind.BIG_STEP && previous.kind() == Kind.STEP) {
+                result.set(result.size() - 1, new Capture(previous.tick(), Kind.BIG_STEP, previous.markerTick(),
+                    capture.markerColour(), capture.markerDescription()));
+            }
+        }
+        return result;
+    }
+
+    private static boolean hasBreakBetween(List<ReplayScanner.BlockChange> changes, int fromExclusive, int toInclusive) {
+        for (ReplayScanner.BlockChange change : changes) {
+            if (change.tick() > toInclusive) {
+                break;
+            }
+            if (change.tick() > fromExclusive && change.state().isAir()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int firstChangeAfter(List<ReplayScanner.BlockChange> changes, int tick) {
