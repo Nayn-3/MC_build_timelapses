@@ -62,6 +62,8 @@ Le script crée un sous-dossier `montage/` avec :
 - `preview.mp4` : un aperçu 1080 × 1920 pour vérifier le rythme rapidement ;
 - `sounds/` : les sons utilisés, en WAV.
 
+L'allumage d'un portail du Nether utilise le son du briquet. D'autres exceptions peuvent être ajoutées dans `SPECIAL_SOUNDS`, en haut du script.
+
 ### Régler le rythme
 
 Le script répartit la durée totale entre les images selon des « poids » : une étape normale vaut 1.
@@ -77,6 +79,7 @@ Le script répartit la durée totale entre les images selon des « poids » : un
 | `--fps` | 30 | images par seconde |
 | `--volume` | 1 | volume des sons |
 | `--seed` | 1 | change le tirage des variantes de sons |
+| `--end-sound` | `minecraft:entity.item.pickup` | son qui se termine pile à la fin, pour la boucle (`""` pour aucun) |
 | `--no-mp4` | | ne pas générer l'aperçu |
 
 Exemple : `python montage/build_montage.py "<dossier>" --duration 12 --big 3 --final 2.5`

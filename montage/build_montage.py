@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import random
 import shutil
@@ -25,6 +26,13 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
+
+
+# Blocks whose appearance is not a simple block placement: sound used whenever they show up in a step,
+# even if another block is the main one.
+SPECIAL_SOUNDS = {
+    "minecraft:nether_portal": "minecraft:item.flintandsteel.use",
+}
 
 
 # ---------------------------------------------------------------- settings
@@ -40,6 +48,7 @@ class Settings:
     min_frames: int      # never show an image for less than this
     volume: float        # sound volume (1.0 = original)
     seed: int
+    end_sound: str       # sound event finishing exactly at the end of the video ("" = none)
 
 
 def parse_args() -> tuple[Path, Settings, argparse.Namespace]:
@@ -54,12 +63,14 @@ def parse_args() -> tuple[Path, Settings, argparse.Namespace]:
     p.add_argument("--min-frames", type=int, default=3, help="minimum frames per image (default 3)")
     p.add_argument("--volume", type=float, default=1.0, help="block sound volume (default 1)")
     p.add_argument("--seed", type=int, default=1, help="random seed for the sound variants")
+    p.add_argument("--end-sound", default="minecraft:entity.item.pickup",
+                   help='sound ending the video, for a clean loop (default: item pop, "" for none)')
     p.add_argument("--assets", type=Path, default=None, help="Minecraft assets folder (auto-detected)")
     p.add_argument("--asset-index", default="32", help="asset index id (26.2 = 32)")
     p.add_argument("--no-mp4", action="store_true", help="do not render preview.mp4")
     p.add_argument("--ffmpeg", default=None, help="path to ffmpeg (auto-detected)")
     a = p.parse_args()
-    s = Settings(a.duration, a.fps, a.first, a.big, a.change, a.final, a.min_frames, a.volume, a.seed)
+    s = Settings(a.duration, a.fps, a.first, a.big, a.change, a.final, a.min_frames, a.volume, a.seed, a.end_sound)
     return a.folder, s, a
 
 
@@ -166,6 +177,22 @@ class Shot:
     frames: int
     sound: Path | None   # played at the start of this shot
     label: str
+    end_sound: Path | None = None  # finishes exactly at the end of this shot
+
+
+def sound_frames(path: Path, fps: int) -> int:
+    return max(1, int(wav_seconds(path) * fps))
+
+
+def end_sound_offset(shot: Shot, fps: int) -> int:
+    return max(0, shot.frames - math.ceil(wav_seconds(shot.end_sound) * fps))
+
+
+def step_sound(transition: dict) -> str | None:
+    for block, event in SPECIAL_SOUNDS.items():
+        if block in transition.get("removed", {}):
+            return event
+    return transition.get("placeSound")
 
 
 def plan_shots(folder: Path, steps: dict, s: Settings, sounds: SoundLibrary | None) -> list[Shot]:
@@ -211,12 +238,16 @@ def plan_shots(folder: Path, steps: dict, s: Settings, sounds: SoundLibrary | No
         sound = None
         if pos > 0 and sounds is not None:
             t = transitions.get(k)  # transition k removed the blocks that image k shows again
-            if t and t.get("placeSound"):
-                sound = sounds.pick(t["placeSound"])
+            event = step_sound(t) if t else None
+            if event:
+                sound = sounds.pick(event)
         label = images[k]["kind"]
         if pos > 0 and transitions.get(k, {}).get("mainBlock"):
             label += " " + transitions[k]["mainBlock"].split(":")[-1]
         shots.append(Shot(folder / images[k]["file"], frames, sound, label))
+
+    if sounds is not None and s.end_sound:
+        shots[-1].end_sound = sounds.pick(s.end_sound)
 
     real = sum(sh.frames for sh in shots) / s.fps
     if real > s.duration + 0.5:
@@ -254,12 +285,18 @@ def write_fcpxml(path: Path, shots: list[Shot], s: Settings, width: int, height:
     offset = 0
     for shot in shots:
         vid = asset(shot.image, False)
-        inner = ""
+        clips = []
         if shot.sound is not None:
-            sid = asset(shot.sound, True)
-            sound_frames = max(1, int(wav_seconds(shot.sound) * s.fps))
-            inner = (f'\n        <asset-clip ref="{sid}" lane="-1" offset="0s" start="0s" '
-                     f'duration="{frac(sound_frames, s.fps)}" name={quoteattr(shot.sound.stem)} audioRole="effects"/>\n      ')
+            clips.append((shot.sound, 0, -1))
+        if shot.end_sound is not None:
+            clips.append((shot.end_sound, end_sound_offset(shot, s.fps), -2))
+        inner = ""
+        for sound, start, lane in clips:
+            sid = asset(sound, True)
+            inner += (f'\n        <asset-clip ref="{sid}" lane="{lane}" offset="{frac(start, s.fps)}" start="0s" '
+                      f'duration="{frac(sound_frames(sound, s.fps), s.fps)}" name={quoteattr(sound.stem)} audioRole="effects"/>')
+        if inner:
+            inner += "\n      "
         spine.append(f'      <video ref="{vid}" name={quoteattr(shot.label)} offset="{frac(offset, s.fps)}" start="0s" '
                      f'duration="{frac(shot.frames, s.fps)}">{inner}</video>')
         offset += shot.frames
@@ -301,10 +338,16 @@ def render_preview(path: Path, shots: list[Shot], s: Settings, ffmpeg: str, work
     labels = []
     t = 0
     for shot in shots:
+        clips = []
         if shot.sound is not None:
+            clips.append((shot.sound, t * 1000 / s.fps))
+        if shot.end_sound is not None:
+            end = (t + shot.frames) * 1000 / s.fps
+            clips.append((shot.end_sound, end - wav_seconds(shot.end_sound) * 1000))
+        for sound, start in clips:
             idx = len(labels) + 1
-            cmd += ["-i", str(shot.sound)]
-            delay = round(t * 1000 / s.fps)
+            cmd += ["-i", str(sound)]
+            delay = max(0, round(start))
             filters.append(f"[{idx}:a]adelay={delay}|{delay}[s{idx}]")
             labels.append(f"[s{idx}]")
         t += shot.frames
